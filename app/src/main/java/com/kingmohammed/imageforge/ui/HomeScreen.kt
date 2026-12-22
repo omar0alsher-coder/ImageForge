@@ -3,8 +3,6 @@ package com.kingmohammed.imageforge.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,40 +25,47 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
-import com.kingmohammed.imageforge.data.GeminiClient
 import com.kingmohammed.imageforge.data.ImageRepository
+import com.kingmohammed.imageforge.data.NudieClient
 import com.kingmohammed.imageforge.data.TokenStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(nav: NavController) {
     val context = LocalContext.current
     val store = remember { TokenStore(context) }
     val repo = remember { ImageRepository(context) }
-    val client = remember { GeminiClient() }
+    val client = remember { NudieClient() }
     val scope = rememberCoroutineScope()
 
     val tokens by store.tokens.collectAsState(initial = emptyList())
-    val gallery by store.gallery.collectAsState(initial = emptyList())
 
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
-    var prompt by remember { mutableStateOf("") }
+    var styleId by remember { mutableStateOf("nude") }
+    var breastSize by remember { mutableStateOf("default") }
+    var pubicHair by remember { mutableStateOf("no") }
+    var mode by remember { mutableStateOf("photo") }
     var generating by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
     var statusText by remember { mutableStateOf("") }
     var resultFile by remember { mutableStateOf<File?>(null) }
+    var resultIsVideo by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var gemCount by remember { mutableStateOf(0) }
+    var showPreview by remember { mutableStateOf(false) }
 
     LaunchedEffect(tokens) {
         gemCount = withContext(Dispatchers.IO) {
-            tokens.sumOf { client.tokenBalance(it) }
+            tokens.sumOf { client.getUserCredits(it) }
         }
     }
 
@@ -68,144 +73,135 @@ fun HomeScreen(nav: NavController) {
         ActivityResultContracts.GetContent()
     ) { uri -> if (uri != null) selectedUri = uri }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Obsidian, DeepViolet, Color(0xFF0A0518))
-                )
-            )
-    ) {
+    val styles = listOf(
+        "office" to "Office", "clubwear" to "Clubwear",
+        "cocktail" to "Cocktail", "evening" to "Evening",
+        "swimsuit" to "Swimsuit", "bikini" to "Bikini",
+        "lingerie" to "Lingerie", "wet-tshirt" to "Wet T-Shirt",
+        "cheerleader" to "Cheerleader", "nude" to "Nude"
+    )
+    val breastSizes = listOf(
+        "default" to "Default", "small" to "Small",
+        "medium" to "Medium", "large" to "Large", "huge" to "Huge"
+    )
+    val hairs = listOf("no" to "No", "yes" to "Yes")
+    val modes = listOf(
+        "photo" to "Photo", "video1" to "Video 1", "video2" to "Video 2"
+    )
+
+    Box(modifier = Modifier.fillMaxSize().background(
+        Brush.verticalGradient(listOf(Obsidian, DeepViolet, Color(0xFF0A0518)))
+    )) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            modifier = Modifier.fillMaxSize().systemBarsPadding()
+                .verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ===== عداد الجواهر =====
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(GoldGlow.copy(alpha = 0.25f), NeonMagenta.copy(alpha = 0.25f))
-                            )
-                        )
-                        .border(1.dp, GoldGlow.copy(alpha = 0.6f), RoundedCornerShape(50))
-                        .padding(horizontal = 18.dp, vertical = 8.dp)
-                ) {
+            // عداد الجواهر
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box(modifier = Modifier.clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(
+                        GoldGlow.copy(alpha = 0.25f), NeonMagenta.copy(alpha = 0.25f)
+                    )))
+                    .border(1.dp, GoldGlow.copy(alpha = 0.6f), RoundedCornerShape(50))
+                    .padding(horizontal = 18.dp, vertical = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Star,
-                            contentDescription = null,
-                            tint = GoldGlow,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Icon(Icons.Default.Star, null, tint = GoldGlow,
+                            modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(
-                            "$gemCount",
-                            color = GoldGlow,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
-                        )
+                        Text("$gemCount", color = GoldGlow,
+                            fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 }
             }
 
-            // ===== العنوان =====
-            Text(
-                "ImageForge",
-                color = Color.White,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.5.sp
-            )
+            Text("ImageForge", color = Color.White, fontSize = 32.sp,
+                fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
 
-            // ===== مربع رفع الصورة =====
+            // مربع الرفع
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp)
+                modifier = Modifier.fillMaxWidth().height(150.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(NeonMagenta.copy(alpha = 0.15f), NeonCyan.copy(alpha = 0.15f))
-                        )
-                    )
+                    .background(Brush.linearGradient(listOf(
+                        NeonMagenta.copy(alpha = 0.15f), NeonCyan.copy(alpha = 0.15f)
+                    )))
                     .border(1.5.dp, NeonMagenta.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
                     .clickable { picker.launch("image/*") },
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Default.AddAPhoto,
-                        contentDescription = null,
-                        tint = NeonMagenta,
-                        modifier = Modifier.size(42.dp)
-                    )
+                    Icon(Icons.Default.AddAPhoto, null, tint = NeonMagenta,
+                        modifier = Modifier.size(42.dp))
                     Spacer(Modifier.height(8.dp))
-                    Text("ارفع صورة مرجعية", color = Color.White, fontWeight = FontWeight.Medium)
+                    Text("ارفع صورة مرجعية", color = Color.White,
+                        fontWeight = FontWeight.Medium)
                 }
             }
 
-            // ===== معاينة الصورة المرفوعة =====
-            AnimatedVisibility(visible = selectedUri != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .border(1.dp, NeonCyan.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
-                    ) {
-                        Image(
-                            painter = rememberAsyncImagePainter(selectedUri),
-                            contentDescription = "preview",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+            if (selectedUri != null) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(220.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .border(1.dp, NeonCyan.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
+                ) {
+                    Image(painter = rememberAsyncImagePainter(selectedUri),
+                        contentDescription = "preview",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize())
+                }
 
-                    // وصف المظهر
-                    OutlinedTextField(
-                        value = prompt,
-                        onValueChange = { prompt = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("وصف المظهر — حجم الثدي، الوضعية، الإضاءة...") },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = NeonMagenta,
-                            unfocusedBorderColor = NeonCyan.copy(alpha = 0.5f),
-                            focusedLabelColor = NeonMagenta,
-                            unfocusedLabelColor = Color(0xFFB0A0C0)
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    )
+                PickerRow("الستايل", styles, styleId) { styleId = it }
+                PickerRow("حجم الصدر", breastSizes, breastSize) { breastSize = it }
+                PickerRow("شعر العانة", hairs, pubicHair) { pubicHair = it }
+                PickerRow("الوضع", modes, mode) { mode = it }
 
-                    // زر التوليد
-                    Button(
-                        onClick = {
-                            if (tokens.isEmpty()) {
-                                errorMsg = "أضف توكن من الإعدادات أولاً"
-                                return@Button
+                Button(
+                    onClick = {
+                        if (tokens.isEmpty()) {
+                            errorMsg = "أضف توكن من الإعدادات"
+                            return@Button
+                        }
+                        generating = true
+                        progress = 0f
+                        errorMsg = null
+                        resultFile = null
+                        resultIsVideo = false
+
+                        scope.launch {
+                            val apiDeferred = async(Dispatchers.IO) {
+                                val bytes = context.contentResolver
+                                    .openInputStream(selectedUri!!)?.readBytes()
+                                    ?: throw RuntimeException("cannot read image")
+
+                                var usedToken: String? = null
+                                var jobId: String? = null
+                                var lastErr = "no tokens"
+                                for (tok in tokens) {
+                                    val (jid, err) = client.submitTransform(
+                                        tok, bytes, styleId, breastSize, pubicHair, mode
+                                    )
+                                    if (jid != null) {
+                                        usedToken = tok; jobId = jid; break
+                                    }
+                                    lastErr = err ?: "unknown"
+                                }
+                                if (jobId == null || usedToken == null)
+                                    throw RuntimeException("submit: $lastErr")
+
+                                val (ok, err) = client.pollStatus(usedToken, jobId)
+                                if (!ok) throw RuntimeException("poll: $err")
+
+                                var media = client.downloadMedia(usedToken, jobId)
+                                if (media == null) {
+                                    Thread.sleep(2000)
+                                    media = client.downloadMedia(usedToken, jobId)
+                                }
+                                if (media == null) throw RuntimeException("download failed")
+
+                                Triple(media, jobId, usedToken)
                             }
-                            if (prompt.isBlank()) {
-                                errorMsg = "اكتب وصف المظهر"
-                                return@Button
-                            }
-                            generating = true
-                            progress = 0f
-                            errorMsg = null
-                            resultFile = null
 
-                            scope.launch {
-                                // مرحلة الرفع
+                            try {
                                 for (p in 1..50) {
                                     progress = p / 100f
                                     statusText = "جاري رفع الصورة ${p * 2}%"
@@ -222,147 +218,169 @@ fun HomeScreen(nav: NavController) {
                                     delay(50)
                                 }
 
-                                val fullPrompt = "Generate a high-resolution image based on this reference. Manifestation: $prompt"
-                                try {
-                                    val b64 = withContext(Dispatchers.IO) {
-                                        client.generateImage(tokens, fullPrompt)
-                                    }
-                                    val f = withContext(Dispatchers.IO) {
-                                        repo.saveBase64ToAppDir(b64)
-                                    }
-                                    resultFile = f
-                                    progress = 1f
-                                    statusText = "تم!"
+                                val (media, jobId, _) = apiDeferred.await()
+                                val isVid = repo.isVideoBytes(media)
+                                val f = repo.saveMedia(jobId, media)
+                                resultFile = f
+                                resultIsVideo = isVid
+                                progress = 1f
+                                statusText = "تم!"
 
-                                    // حفظ في المعرض
-                                    val newGallery = gallery + f.absolutePath
-                                    store.saveGallery(newGallery)
-
-                                    // تحديث العداد
-                                    gemCount = withContext(Dispatchers.IO) {
-                                        tokens.sumOf { client.tokenBalance(it) }
-                                    }
-                                } catch (e: Exception) {
-                                    errorMsg = "فشل التوليد: ${e.message}"
-                                } finally {
-                                    generating = false
+                                gemCount = withContext(Dispatchers.IO) {
+                                    tokens.sumOf { client.getUserCredits(it) }
                                 }
+                            } catch (e: Exception) {
+                                errorMsg = "فشل: ${e.message}"
+                                progress = 0f
+                            } finally {
+                                generating = false
                             }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(58.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        enabled = !generating,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NeonMagenta,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text(
-                            if (generating) "جاري التوليد..." else "توليد الصورة",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
-                        )
-                    }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    enabled = !generating,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NeonMagenta, contentColor = Color.White
+                    )
+                ) {
+                    Text(if (generating) "جاري التوليد..." else "توليد الصورة",
+                        fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
             }
 
-            // ===== شريط التقدم =====
-            AnimatedVisibility(visible = generating || progress > 0f) {
+            if (generating || progress > 0f) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LinearProgressIndicator(
                         progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
+                        modifier = Modifier.fillMaxWidth().height(8.dp)
                             .clip(RoundedCornerShape(50)),
                         color = NeonMagenta,
                         trackColor = Color(0xFF2A1A3E)
                     )
-                    Text(
-                        statusText,
-                        color = NeonCyan,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Text(statusText, color = NeonCyan,
+                        fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
 
-            // ===== رسالة خطأ =====
-            AnimatedVisibility(visible = errorMsg != null) {
-                Text(
-                    errorMsg ?: "",
-                    color = Color(0xFFFF5252),
-                    fontSize = 14.sp
-                )
+            if (errorMsg != null) {
+                Text(errorMsg!!, color = Color(0xFFFF5252), fontSize = 14.sp)
             }
 
-            // ===== نتيجة التوليد =====
-            AnimatedVisibility(visible = resultFile != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "النتيجة",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(320.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .border(2.dp, NeonMagenta.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
-                    ) {
-                        Image(
-                            painter = rememberAsyncImagePainter(resultFile),
+            if (resultFile != null) {
+                Text("النتيجة", color = Color.White,
+                    fontSize = 20.sp, fontWeight = FontWeight.Bold)
+
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(320.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .border(2.dp, NeonMagenta.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
+                        .clickable { showPreview = true }
+                ) {
+                    if (resultIsVideo) {
+                        VideoThumbnail(file = resultFile!!,
+                            modifier = Modifier.fillMaxSize())
+                        Icon(Icons.Default.PlayCircle, null, tint = Color.White,
+                            modifier = Modifier.size(64.dp).align(Alignment.Center))
+                    } else {
+                        Image(painter = rememberAsyncImagePainter(resultFile),
                             contentDescription = "result",
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                            modifier = Modifier.fillMaxSize())
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    withContext(Dispatchers.IO) {
-                                        repo.saveToDownloads(resultFile!!)
-                                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    repo.saveToDownloads(resultFile!!)
                                 }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NeonCyan,
-                                contentColor = Obsidian
-                            )
-                        ) {
-                            Icon(Icons.Default.Download, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("تنزيل", fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(
-                            onClick = { nav.navigate("library") },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.5.dp, NeonMagenta)
-                        ) {
-                            Icon(Icons.Default.PhotoLibrary, null, tint = NeonMagenta)
-                            Spacer(Modifier.width(6.dp))
-                            Text("المعرض", color = NeonMagenta, fontWeight = FontWeight.Bold)
-                        }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NeonCyan, contentColor = Obsidian
+                        )
+                    ) {
+                        Icon(Icons.Default.Download, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("تنزيل", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = { showPreview = true },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.5.dp, NeonMagenta)
+                    ) {
+                        Icon(Icons.Default.Visibility, null, tint = NeonMagenta)
+                        Spacer(Modifier.width(6.dp))
+                        Text("معاينة", color = NeonMagenta,
+                            fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
             Spacer(Modifier.height(40.dp))
+        }
+    }
+
+    if (showPreview && resultFile != null) {
+        Dialog(onDismissRequest = { showPreview = false }) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+                if (resultIsVideo) {
+                    VideoPlayer(file = resultFile!!,
+                        modifier = Modifier.fillMaxSize(), autoPlay = true)
+                } else {
+                    Image(painter = rememberAsyncImagePainter(resultFile),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize())
+                }
+                IconButton(onClick = { showPreview = false },
+                    modifier = Modifier.align(Alignment.TopEnd)
+                        .statusBarsPadding().padding(12.dp)
+                        .background(Color(0x88000000), RoundedCornerShape(50))) {
+                    Icon(Icons.Default.Close, null, tint = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PickerRow(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    Column {
+        Text(label, color = NeonCyan, fontSize = 13.sp,
+            fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            options.forEach { (value, display) ->
+                FilterChip(
+                    selected = selected == value,
+                    onClick = { onSelect(value) },
+                    label = { Text(display, fontSize = 12.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = NeonMagenta,
+                        selectedLabelColor = Color.White,
+                        containerColor = Color(0xFF241436),
+                        labelColor = Color(0xFFD0C4E0)
+                    )
+                )
+            }
         }
     }
 }

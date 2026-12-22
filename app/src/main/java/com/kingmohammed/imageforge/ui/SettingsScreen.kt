@@ -1,7 +1,6 @@
 package com.kingmohammed.imageforge.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,36 +38,28 @@ fun SettingsScreen(nav: NavController) {
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Obsidian, DeepViolet)))
-    ) {
+    Box(modifier = Modifier.fillMaxSize().background(
+        Brush.verticalGradient(listOf(Obsidian, DeepViolet))
+    )) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
+            modifier = Modifier.fillMaxSize().systemBarsPadding()
+                .verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { nav.popBackStack() }) {
                     Icon(Icons.Default.ArrowBack, null, tint = Color.White)
                 }
-                Text(
-                    "الإعدادات",
-                    color = Color.White,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Text("الإعدادات", color = Color.White,
+                    fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
 
+            Text("توكنات الحساب (حتى 5)", color = NeonCyan,
+                fontSize = 15.sp, fontWeight = FontWeight.Medium)
+
             Text(
-                "توكنات الحساب (حتى 5)",
-                color = NeonCyan,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
+                "الصق التوكن بصيغة vixie_token=eyJ... أو الـ JWT مباشرة",
+                color = Color(0xFFB0A0C0), fontSize = 12.sp
             )
 
             fields.forEachIndexed { i, v ->
@@ -97,13 +88,10 @@ fun SettingsScreen(nav: NavController) {
                         saved = true
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = NeonMagenta,
-                    contentColor = Color.White
+                    containerColor = NeonMagenta, contentColor = Color.White
                 )
             ) {
                 Icon(Icons.Default.Save, null)
@@ -112,12 +100,8 @@ fun SettingsScreen(nav: NavController) {
             }
 
             if (saved) {
-                Text(
-                    "✅ تم الحفظ",
-                    color = Color(0xFF69F0AE),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                Text("✅ تم الحفظ", color = Color(0xFF69F0AE),
+                    fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
 
             Spacer(Modifier.height(40.dp))
