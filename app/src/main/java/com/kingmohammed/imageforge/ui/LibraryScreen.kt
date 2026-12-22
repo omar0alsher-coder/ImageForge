@@ -10,9 +10,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,9 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.kingmohammed.imageforge.data.ImageRepository
@@ -52,6 +47,7 @@ fun LibraryScreen(nav: NavController) {
     val tokens by store.tokens.collectAsState(initial = emptyList())
     var files by remember { mutableStateOf<List<File>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var loadingText by remember { mutableStateOf("جاري تحميل الصور...") }
     var selected by remember { mutableStateOf<File?>(null) }
 
     suspend fun loadCache() {
@@ -63,68 +59,41 @@ fun LibraryScreen(nav: NavController) {
     }
 
     suspend fun syncFromApi() {
-        if (tokens.isEmpty()) return
+        val t = tokens.firstOrNull() ?: return
+        loadingText = "جاري جلب المكتبة من الحساب..."
+        val jobIds = withContext(Dispatchers.IO) { client.getGalleryIds(t, 100) }
+        if (jobIds.isEmpty()) return
+
+        loadingText = "جاري تحميل الصور (${jobIds.size})..."
         withContext(Dispatchers.IO) {
             val cached = repo.dir.listFiles()?.map { it.nameWithoutExtension }?.toSet() ?: emptySet()
-            val toFetch = mutableListOf<Pair<String, String>>()
-            for (tok in tokens) {
-                try {
-                    val ids = client.getGalleryIds(tok, 100)
-                    for (jid in ids) {
-                        if (jid !in cached) toFetch.add(tok to jid)
-                    }
-                } catch (_: Exception) {}
-            }
-            toFetch.distinctBy { it.second }.map { (tok, jid) ->
+            jobIds.filter { it !in cached }.map { jid ->
                 async {
                     try {
-                        val media = client.downloadMedia(tok, jid)
-                        if (media != null && !repo.isVideoBytes(media)) {
-                            repo.saveMedia(jid, media)
-                        }
+                        val media = client.downloadMedia(t, jid)
+                        if (media != null && !repo.isVideoBytes(media)) repo.saveMedia(jid, media)
                     } catch (_: Exception) {}
                 }
             }.awaitAll()
         }
     }
 
-    suspend fun refresh() {
+    LaunchedEffect(Unit) {
         loading = true
+        loadingText = "جاري تحميل الصور..."
         loadCache()
         try { syncFromApi() } catch (_: Exception) {}
         loadCache()
         loading = false
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                scope.launch { refresh() }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    Box(modifier = Modifier.fillMaxSize().background(
-        Brush.verticalGradient(listOf(Obsidian, DeepViolet))
-    )) {
+    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Obsidian, DeepViolet)))) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "المكتبة",
-                    color = Color.White,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { scope.launch { refresh() } }) {
-                    Icon(Icons.Default.Refresh, null, tint = NeonCyan)
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { nav.popBackStack() }) {
+                    Icon(Icons.Default.ArrowBack, null, tint = Color.White)
                 }
+                Text("المكتبة", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
 
             Spacer(Modifier.height(16.dp))
@@ -132,19 +101,18 @@ fun LibraryScreen(nav: NavController) {
             if (loading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = NeonMagenta)
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            "جاري تحميل الصور...",
-                            color = NeonCyan,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        CircularProgressIndicator(color = NeonMagenta, strokeWidth = 5.dp)
+                        Spacer(Modifier.height(14.dp))
+                        Text(loadingText, color = NeonCyan, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             } else if (files.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("ما كو صور مولدة بعد", color = Color(0xFFB0A0C0), fontSize = 16.sp)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.PhotoLibrary, null, tint = Color(0xFF5A4A70), modifier = Modifier.size(64.dp))
+                        Spacer(Modifier.height(12.dp))
+                        Text("ما كو صور مولدة بعد", color = Color(0xFFB0A0C0), fontSize = 16.sp)
+                    }
                 }
             } else {
                 LazyVerticalGrid(
@@ -153,12 +121,12 @@ fun LibraryScreen(nav: NavController) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(files, key = { it.absolutePath }) { file ->
+                    items(files) { file ->
                         Box(
-                            modifier = Modifier
-                                .aspectRatio(1f)
+                            modifier = Modifier.aspectRatio(1f)
                                 .clip(RoundedCornerShape(18.dp))
-                                .border(1.dp, NeonMagenta.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                                .background(Color(0xFF1A0B2E))
+                                .border(1.dp, NeonMagenta.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
                                 .clickable { selected = file }
                         ) {
                             Image(
@@ -183,34 +151,24 @@ fun LibraryScreen(nav: NavController) {
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
-
                 IconButton(
                     onClick = { selected = null },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(12.dp)
+                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
                         .background(Color(0x88000000), RoundedCornerShape(50))
                 ) {
                     Icon(Icons.Default.Close, null, tint = Color.White)
                 }
-
                 Button(
                     onClick = {
                         scope.launch {
                             withContext(Dispatchers.IO) { repo.saveToDownloads(file) }
                         }
                     },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(20.dp)
-                        .fillMaxWidth()
-                        .height(56.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .padding(20.dp).fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = NeonMagenta,
-                        contentColor = Color.White
+                        containerColor = NeonMagenta, contentColor = Color.White
                     )
                 ) {
                     Icon(Icons.Default.Download, null)
