@@ -23,8 +23,22 @@ class ImageRepository(private val context: Context) {
         return false
     }
 
+    fun detectImageExt(data: ByteArray): String {
+        if (data.size >= 4) {
+            if (data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte()) return "jpg"
+            if (data[0] == 0x89.toByte() && data[1] == 0x50.toByte() &&
+                data[2] == 0x4E.toByte() && data[3] == 0x47.toByte()) return "png"
+        }
+        if (data.size >= 12 &&
+            data[0] == 'R'.code.toByte() && data[1] == 'I'.code.toByte() &&
+            data[2] == 'F'.code.toByte() && data[3] == 'F'.code.toByte() &&
+            data[8] == 'W'.code.toByte() && data[9] == 'E'.code.toByte() &&
+            data[10] == 'B'.code.toByte() && data[11] == 'P'.code.toByte()) return "webp"
+        return "png"
+    }
+
     fun saveMedia(jobId: String, data: ByteArray): File {
-        val ext = if (isVideoBytes(data)) "mp4" else "png"
+        val ext = detectImageExt(data)
         val f = File(dir, "$jobId.$ext")
         FileOutputStream(f).use { it.write(data) }
         return f
@@ -32,20 +46,21 @@ class ImageRepository(private val context: Context) {
 
     fun saveToDownloads(file: File): Boolean {
         return try {
-            val isVideo = file.extension == "mp4"
-            val name = "NudieForge_${System.currentTimeMillis()}.${file.extension}"
-            val mime = if (isVideo) "video/mp4" else "image/png"
+            val ext = file.extension.lowercase()
+            val mime = when (ext) {
+                "jpg", "jpeg" -> "image/jpeg"
+                "webp" -> "image/webp"
+                else -> "image/png"
+            }
+            val name = "ImageForge_${System.currentTimeMillis()}.$ext"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                     put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH,
-                        if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                 }
                 val uri = context.contentResolver.insert(
-                    if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-                    else MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    values
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
                 ) ?: return false
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     file.inputStream().use { it.copyTo(out) }

@@ -15,6 +15,8 @@ class NudieClient {
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
         .writeTimeout(180, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
         .build()
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
@@ -30,7 +32,9 @@ class NudieClient {
         if (t.startsWith("eyJ")) return t
         for (part in t.split(';')) {
             val p = part.trim()
-            if (p.startsWith("vixie_token=")) return p.substringAfter("vixie_token=").trim()
+            if (p.startsWith("vixie_token=")) {
+                return p.substringAfter("vixie_token=").trim()
+            }
         }
         return null
     }
@@ -89,7 +93,7 @@ class NudieClient {
         }
     }
 
-    fun pollStatus(token: String, jobId: String, timeoutSec: Int = 240): Pair<Boolean, String?> {
+    fun pollStatus(token: String, jobId: String, timeoutSec: Int = 180): Pair<Boolean, String?> {
         val jwt = extractJwt(token) ?: return Pair(false, "invalid token")
         val url = "$API_BASE/api/status-batch?ids=$jobId"
         val start = System.currentTimeMillis()
@@ -111,8 +115,7 @@ class NudieClient {
                         }
                     }
                 }
-            } catch (_: Exception) {
-            }
+            } catch (_: Exception) {}
             Thread.sleep(3000)
         }
         return Pair(false, "timeout")
@@ -147,14 +150,15 @@ class NudieClient {
                 val raw = resp.body?.string() ?: return 0
                 val obj = JSONObject(raw)
                 val user = obj.optJSONObject("user") ?: obj
-                user.optInt("credits", 0)
+                user.optInt("credits", user.optInt("balance", 0))
             }
         } catch (e: Exception) {
             0
         }
     }
 
-    fun getGalleryIds(token: String, limit: Int = 50): List<String> {
+    // مطابق للبوت: items أو jobs أو gallery، والمعرف jobId أو id
+    fun getGalleryIds(token: String, limit: Int = 100): List<String> {
         val jwt = extractJwt(token) ?: return emptyList()
         return try {
             val req = Request.Builder()
@@ -166,11 +170,14 @@ class NudieClient {
                 if (!resp.isSuccessful) return emptyList()
                 val raw = resp.body?.string() ?: return emptyList()
                 val obj = JSONObject(raw)
-                val arr = obj.optJSONArray("jobs") ?: obj.optJSONArray("items") ?: return emptyList()
+                val arr = obj.optJSONArray("items")
+                    ?: obj.optJSONArray("jobs")
+                    ?: obj.optJSONArray("gallery")
+                    ?: return emptyList()
                 val out = ArrayList<String>()
                 for (i in 0 until arr.length()) {
                     val it = arr.optJSONObject(i) ?: continue
-                    val id = it.optString("jobId")
+                    val id = it.optString("jobId").ifEmpty { it.optString("id") }
                     if (id.isNotEmpty()) out.add(id)
                 }
                 out
