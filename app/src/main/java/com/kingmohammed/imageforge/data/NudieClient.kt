@@ -1,5 +1,6 @@
 package com.kingmohammed.imageforge.data
 
+import android.util.Base64
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -9,11 +10,13 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 class NudieClient {
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
         .writeTimeout(180, TimeUnit.SECONDS)
         .build()
+
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     companion object {
@@ -46,7 +49,7 @@ class NudieClient {
         styleId: String, breastSize: String, pubicHair: String, mode: String
     ): Pair<String?, String?> {
         val jwt = extractJwt(token) ?: return Pair(null, "invalid token")
-        val b64 = android.util.Base64.encodeToString(imageBytes, android.util.Base64.NO_WRAP)
+        val b64 = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
         val imageObj = JSONObject().apply {
             put("image", "data:image/jpeg;base64,$b64")
             put("style_id", styleId)
@@ -70,10 +73,14 @@ class NudieClient {
         return try {
             client.newCall(req).execute().use { resp ->
                 val raw = resp.body?.string() ?: ""
-                if (!resp.isSuccessful) return Pair(null, "HTTP ${resp.code}: ${raw.take(200)}")
+                if (!resp.isSuccessful) {
+                    return Pair(null, "HTTP ${resp.code}: ${raw.take(200)}")
+                }
                 val obj = JSONObject(raw)
                 var jid = obj.optString("jobId")
-                if (jid.isEmpty()) jid = obj.optJSONArray("jobs")?.optJSONObject(0)?.optString("jobId") ?: ""
+                if (jid.isEmpty()) {
+                    jid = obj.optJSONArray("jobs")?.optJSONObject(0)?.optString("jobId") ?: ""
+                }
                 if (jid.isEmpty()) Pair(null, "no jobId")
                 else Pair(jid, null)
             }
@@ -104,7 +111,8 @@ class NudieClient {
                         }
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
             Thread.sleep(3000)
         }
         return Pair(false, "timeout")
@@ -121,7 +129,9 @@ class NudieClient {
             client.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) resp.body?.bytes() else null
             }
-        } catch (e: Exception) { null }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     fun getUserCredits(token: String): Int {
@@ -137,9 +147,11 @@ class NudieClient {
                 val raw = resp.body?.string() ?: return 0
                 val obj = JSONObject(raw)
                 val user = obj.optJSONObject("user") ?: obj
-                user.optInt("credits", user.optInt("balance", 0))
+                user.optInt("credits", 0)
             }
-        } catch (e: Exception) { 0 }
+        } catch (e: Exception) {
+            0
+        }
     }
 
     fun getGalleryIds(token: String, limit: Int = 50): List<String> {
@@ -154,18 +166,17 @@ class NudieClient {
                 if (!resp.isSuccessful) return emptyList()
                 val raw = resp.body?.string() ?: return emptyList()
                 val obj = JSONObject(raw)
-                val arr = obj.optJSONArray("items")
-                    ?: obj.optJSONArray("jobs")
-                    ?: obj.optJSONArray("gallery")
-                    ?: return emptyList()
-                val ids = mutableListOf<String>()
+                val arr = obj.optJSONArray("jobs") ?: obj.optJSONArray("items") ?: return emptyList()
+                val out = ArrayList<String>()
                 for (i in 0 until arr.length()) {
-                    val item = arr.optJSONObject(i) ?: continue
-                    val id = item.optString("jobId").ifEmpty { item.optString("id") }
-                    if (id.isNotEmpty()) ids.add(id)
+                    val it = arr.optJSONObject(i) ?: continue
+                    val id = it.optString("jobId")
+                    if (id.isNotEmpty()) out.add(id)
                 }
-                ids
+                out
             }
-        } catch (e: Exception) { emptyList() }
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 }

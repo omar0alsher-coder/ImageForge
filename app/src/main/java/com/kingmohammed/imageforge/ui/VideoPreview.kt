@@ -31,16 +31,20 @@ fun VideoThumbnail(file: File, modifier: Modifier = Modifier) {
             val frame = r.getFrameAtTime(0)
             r.release()
             frame
-        } catch (e: Exception) { null }
+        } catch (e: Exception) {
+            null
+        }
     }
     if (bitmap != null) {
-        Image(bitmap = bitmap.asImageBitmap(), contentDescription = null,
-            contentScale = ContentScale.Crop, modifier = modifier)
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
     } else {
-        Box(modifier = modifier.background(Color(0xFF241436)),
-            contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.VideoFile, null, tint = NeonCyan,
-                modifier = Modifier.size(48.dp))
+        Box(modifier = modifier.background(Color(0xFF241436)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.VideoFile, null, tint = NeonCyan, modifier = Modifier.size(48.dp))
         }
     }
 }

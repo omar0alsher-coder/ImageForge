@@ -9,6 +9,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 class ImageRepository(private val context: Context) {
+
     val dir: File by lazy {
         File(context.filesDir, "generated").apply { mkdirs() }
     }
@@ -39,8 +40,7 @@ class ImageRepository(private val context: Context) {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                     put(MediaStore.MediaColumns.MIME_TYPE, mime)
                     put(MediaStore.MediaColumns.RELATIVE_PATH,
-                        if (isVideo) Environment.DIRECTORY_MOVIES
-                        else Environment.DIRECTORY_DOWNLOADS)
+                        if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_DOWNLOADS)
                 }
                 val uri = context.contentResolver.insert(
                     if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
@@ -61,6 +61,8 @@ class ImageRepository(private val context: Context) {
                 }
                 true
             }
-        } catch (e: Exception) { false }
+        } catch (e: Exception) {
+            false
+        }
     }
 }

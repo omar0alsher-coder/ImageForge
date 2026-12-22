@@ -1,15 +1,37 @@
 package com.kingmohammed.imageforge.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -50,17 +72,12 @@ fun SettingsScreen(nav: NavController) {
                 IconButton(onClick = { nav.popBackStack() }) {
                     Icon(Icons.Default.ArrowBack, null, tint = Color.White)
                 }
-                Text("الإعدادات", color = Color.White,
-                    fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("الإعدادات", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
 
-            Text("توكنات الحساب (حتى 5)", color = NeonCyan,
-                fontSize = 15.sp, fontWeight = FontWeight.Medium)
-
-            Text(
-                "الصق التوكن بصيغة vixie_token=eyJ... أو الـ JWT مباشرة",
-                color = Color(0xFFB0A0C0), fontSize = 12.sp
-            )
+            Text("توكنات الحساب (حتى 5)", color = NeonCyan, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("الصق التوكن بصيغة vixie_token=eyJ... أو الـ JWT مباشرة",
+                color = Color(0xFFB0A0C0), fontSize = 12.sp)
 
             fields.forEachIndexed { i, v ->
                 OutlinedTextField(
@@ -100,8 +117,7 @@ fun SettingsScreen(nav: NavController) {
             }
 
             if (saved) {
-                Text("✅ تم الحفظ", color = Color(0xFF69F0AE),
-                    fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text("✅ تم الحفظ", color = Color(0xFF69F0AE), fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
 
             Spacer(Modifier.height(40.dp))

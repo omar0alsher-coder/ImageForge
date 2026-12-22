@@ -3,18 +3,52 @@ package com.kingmohammed.imageforge.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.AddAPhoto
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,28 +123,31 @@ fun HomeScreen(nav: NavController) {
         "photo" to "Photo", "video1" to "Video 1", "video2" to "Video 2"
     )
 
-    Box(modifier = Modifier.fillMaxSize().background(
-        Brush.verticalGradient(listOf(Obsidian, DeepViolet, Color(0xFF0A0518)))
-    )) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Obsidian, DeepViolet, Color(0xFF0A0518)))
+        )
+    ) {
         Column(
             modifier = Modifier.fillMaxSize().systemBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // عداد الجواهر
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Box(modifier = Modifier.clip(RoundedCornerShape(50))
-                    .background(Brush.horizontalGradient(listOf(
-                        GoldGlow.copy(alpha = 0.25f), NeonMagenta.copy(alpha = 0.25f)
-                    )))
-                    .border(1.dp, GoldGlow.copy(alpha = 0.6f), RoundedCornerShape(50))
-                    .padding(horizontal = 18.dp, vertical = 8.dp)) {
+                Box(
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(GoldGlow.copy(alpha = 0.25f), NeonMagenta.copy(alpha = 0.25f))
+                            )
+                        )
+                        .border(1.dp, GoldGlow.copy(alpha = 0.6f), RoundedCornerShape(50))
+                        .padding(horizontal = 18.dp, vertical = 8.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Star, null, tint = GoldGlow,
-                            modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Star, null, tint = GoldGlow, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("$gemCount", color = GoldGlow,
-                            fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("$gemCount", color = GoldGlow, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 }
             }
@@ -118,23 +155,22 @@ fun HomeScreen(nav: NavController) {
             Text("ImageForge", color = Color.White, fontSize = 32.sp,
                 fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
 
-            // مربع الرفع
             Box(
                 modifier = Modifier.fillMaxWidth().height(150.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(
-                        NeonMagenta.copy(alpha = 0.15f), NeonCyan.copy(alpha = 0.15f)
-                    )))
+                    .background(
+                        Brush.linearGradient(listOf(
+                            NeonMagenta.copy(alpha = 0.15f), NeonCyan.copy(alpha = 0.15f)
+                        ))
+                    )
                     .border(1.5.dp, NeonMagenta.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
                     .clickable { picker.launch("image/*") },
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.AddAPhoto, null, tint = NeonMagenta,
-                        modifier = Modifier.size(42.dp))
+                    Icon(Icons.Default.AddAPhoto, null, tint = NeonMagenta, modifier = Modifier.size(42.dp))
                     Spacer(Modifier.height(8.dp))
-                    Text("ارفع صورة مرجعية", color = Color.White,
-                        fontWeight = FontWeight.Medium)
+                    Text("ارفع صورة مرجعية", color = Color.White, fontWeight = FontWeight.Medium)
                 }
             }
 
@@ -144,10 +180,12 @@ fun HomeScreen(nav: NavController) {
                         .clip(RoundedCornerShape(20.dp))
                         .border(1.dp, NeonCyan.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
                 ) {
-                    Image(painter = rememberAsyncImagePainter(selectedUri),
+                    Image(
+                        painter = rememberAsyncImagePainter(selectedUri),
                         contentDescription = "preview",
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize())
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
 
                 PickerRow("الستايل", styles, styleId) { styleId = it }
@@ -181,12 +219,15 @@ fun HomeScreen(nav: NavController) {
                                         tok, bytes, styleId, breastSize, pubicHair, mode
                                     )
                                     if (jid != null) {
-                                        usedToken = tok; jobId = jid; break
+                                        usedToken = tok
+                                        jobId = jid
+                                        break
                                     }
                                     lastErr = err ?: "unknown"
                                 }
-                                if (jobId == null || usedToken == null)
+                                if (jobId == null || usedToken == null) {
                                     throw RuntimeException("submit: $lastErr")
+                                }
 
                                 val (ok, err) = client.pollStatus(usedToken, jobId)
                                 if (!ok) throw RuntimeException("poll: $err")
@@ -253,13 +294,11 @@ fun HomeScreen(nav: NavController) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LinearProgressIndicator(
                         progress = { progress },
-                        modifier = Modifier.fillMaxWidth().height(8.dp)
-                            .clip(RoundedCornerShape(50)),
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
                         color = NeonMagenta,
                         trackColor = Color(0xFF2A1A3E)
                     )
-                    Text(statusText, color = NeonCyan,
-                        fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(statusText, color = NeonCyan, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
 
@@ -268,8 +307,7 @@ fun HomeScreen(nav: NavController) {
             }
 
             if (resultFile != null) {
-                Text("النتيجة", color = Color.White,
-                    fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("النتيجة", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 
                 Box(
                     modifier = Modifier.fillMaxWidth().height(320.dp)
@@ -278,20 +316,20 @@ fun HomeScreen(nav: NavController) {
                         .clickable { showPreview = true }
                 ) {
                     if (resultIsVideo) {
-                        VideoThumbnail(file = resultFile!!,
-                            modifier = Modifier.fillMaxSize())
+                        VideoThumbnail(file = resultFile!!, modifier = Modifier.fillMaxSize())
                         Icon(Icons.Default.PlayCircle, null, tint = Color.White,
                             modifier = Modifier.size(64.dp).align(Alignment.Center))
                     } else {
-                        Image(painter = rememberAsyncImagePainter(resultFile),
+                        Image(
+                            painter = rememberAsyncImagePainter(resultFile),
                             contentDescription = "result",
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize())
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = {
                             scope.launch {
@@ -318,8 +356,7 @@ fun HomeScreen(nav: NavController) {
                     ) {
                         Icon(Icons.Default.Visibility, null, tint = NeonMagenta)
                         Spacer(Modifier.width(6.dp))
-                        Text("معاينة", color = NeonMagenta,
-                            fontWeight = FontWeight.Bold)
+                        Text("معاينة", color = NeonMagenta, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -332,18 +369,20 @@ fun HomeScreen(nav: NavController) {
         Dialog(onDismissRequest = { showPreview = false }) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                 if (resultIsVideo) {
-                    VideoPlayer(file = resultFile!!,
-                        modifier = Modifier.fillMaxSize(), autoPlay = true)
+                    VideoPlayer(file = resultFile!!, modifier = Modifier.fillMaxSize(), autoPlay = true)
                 } else {
-                    Image(painter = rememberAsyncImagePainter(resultFile),
+                    Image(
+                        painter = rememberAsyncImagePainter(resultFile),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize())
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
-                IconButton(onClick = { showPreview = false },
-                    modifier = Modifier.align(Alignment.TopEnd)
-                        .statusBarsPadding().padding(12.dp)
-                        .background(Color(0x88000000), RoundedCornerShape(50))) {
+                IconButton(
+                    onClick = { showPreview = false },
+                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
+                        .background(Color(0x88000000), RoundedCornerShape(50))
+                ) {
                     Icon(Icons.Default.Close, null, tint = Color.White)
                 }
             }
@@ -360,8 +399,7 @@ fun PickerRow(
     onSelect: (String) -> Unit
 ) {
     Column {
-        Text(label, color = NeonCyan, fontSize = 13.sp,
-            fontWeight = FontWeight.Medium)
+        Text(label, color = NeonCyan, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
