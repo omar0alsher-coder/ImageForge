@@ -8,48 +8,16 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddAPhoto
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
 import com.kingmohammed.imageforge.data.ImageRepository
 import com.kingmohammed.imageforge.data.NudieClient
@@ -72,6 +41,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+data class StyleOption(val id: String, val label: String, val imageUrl: String)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -88,12 +59,10 @@ fun HomeScreen(nav: NavController) {
     var styleId by remember { mutableStateOf("nude") }
     var breastSize by remember { mutableStateOf("default") }
     var pubicHair by remember { mutableStateOf("no") }
-    var mode by remember { mutableStateOf("photo") }
     var generating by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
     var statusText by remember { mutableStateOf("") }
     var resultFile by remember { mutableStateOf<File?>(null) }
-    var resultIsVideo by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var gemCount by remember { mutableStateOf(0) }
     var showPreview by remember { mutableStateOf(false) }
@@ -109,20 +78,22 @@ fun HomeScreen(nav: NavController) {
     ) { uri -> if (uri != null) selectedUri = uri }
 
     val styles = listOf(
-        "office" to "Office", "clubwear" to "Clubwear",
-        "cocktail" to "Cocktail", "evening" to "Evening",
-        "swimsuit" to "Swimsuit", "bikini" to "Bikini",
-        "lingerie" to "Lingerie", "wet-tshirt" to "Wet T-Shirt",
-        "cheerleader" to "Cheerleader", "nude" to "Nude"
+        StyleOption("office", "مكتب", "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=400&q=80"),
+        StyleOption("clubwear", "سهرة", "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80"),
+        StyleOption("cocktail", "كوكتيل", "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=400&q=80"),
+        StyleOption("evening", "مسائية", "https://images.unsplash.com/photo-1566174053879-31528523f8ae?w=400&q=80"),
+        StyleOption("swimsuit", "سباحة", "https://images.unsplash.com/photo-1519046904884-53103b34b206?w=400&q=80"),
+        StyleOption("bikini", "بكيني", "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&q=80"),
+        StyleOption("lingerie", "لانجري", "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400&q=80"),
+        StyleOption("wet-tshirt", "تيشيرت مبلول", "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&q=80"),
+        StyleOption("cheerleader", "تشجيع", "https://images.unsplash.com/photo-1546519638-68e109498ffc?w=400&q=80"),
+        StyleOption("nude", "عاري", "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=400&q=80")
     )
     val breastSizes = listOf(
         "default" to "Default", "small" to "Small",
         "medium" to "Medium", "large" to "Large", "huge" to "Huge"
     )
     val hairs = listOf("no" to "No", "yes" to "Yes")
-    val modes = listOf(
-        "photo" to "Photo", "video1" to "Video 1", "video2" to "Video 2"
-    )
 
     Box(
         modifier = Modifier.fillMaxSize().background(
@@ -130,8 +101,7 @@ fun HomeScreen(nav: NavController) {
         )
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().systemBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(20.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -189,22 +159,20 @@ fun HomeScreen(nav: NavController) {
                     )
                 }
 
-                PickerRow("الستايل", styles, styleId) { styleId = it }
+                StyleImageRow("الستايل", styles, styleId) { styleId = it }
                 PickerRow("حجم الصدر", breastSizes, breastSize) { breastSize = it }
                 PickerRow("شعر العانة", hairs, pubicHair) { pubicHair = it }
-                PickerRow("الوضع", modes, mode) { mode = it }
 
                 Button(
                     onClick = {
                         if (tokens.isEmpty()) {
-                            errorMsg = "أضف توكن من الإعدادات"
+                            errorMsg = "أضف كوكيز/توكن من الإعدادات"
                             return@Button
                         }
                         generating = true
                         progress = 0f
                         errorMsg = null
                         resultFile = null
-                        resultIsVideo = false
 
                         scope.launch {
                             val apiDeferred = async(Dispatchers.IO) {
@@ -217,7 +185,7 @@ fun HomeScreen(nav: NavController) {
                                 var lastErr = "no tokens"
                                 for (tok in tokens) {
                                     val (jid, err) = client.submitTransform(
-                                        tok, bytes, styleId, breastSize, pubicHair, mode
+                                        tok, bytes, styleId, breastSize, pubicHair, "photo"
                                     )
                                     if (jid != null) {
                                         usedToken = tok
@@ -261,10 +229,8 @@ fun HomeScreen(nav: NavController) {
                                 }
 
                                 val (media, jobId, _) = apiDeferred.await()
-                                val isVid = repo.isVideoBytes(media)
                                 val f = repo.saveMedia(jobId, media)
                                 resultFile = f
-                                resultIsVideo = isVid
                                 progress = 1f
                                 statusText = "تم!"
 
@@ -316,18 +282,12 @@ fun HomeScreen(nav: NavController) {
                         .border(2.dp, NeonMagenta.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
                         .clickable { showPreview = true }
                 ) {
-                    if (resultIsVideo) {
-                        VideoThumbnail(file = resultFile!!, modifier = Modifier.fillMaxSize())
-                        Icon(Icons.Default.PlayCircle, null, tint = Color.White,
-                            modifier = Modifier.size(64.dp).align(Alignment.Center))
-                    } else {
-                        Image(
-                            painter = rememberAsyncImagePainter(resultFile),
-                            contentDescription = "result",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    Image(
+                        painter = rememberAsyncImagePainter(resultFile),
+                        contentDescription = "result",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -369,22 +329,78 @@ fun HomeScreen(nav: NavController) {
     if (showPreview && resultFile != null) {
         Dialog(onDismissRequest = { showPreview = false }) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-                if (resultIsVideo) {
-                    VideoPlayer(file = resultFile!!, modifier = Modifier.fillMaxSize(), autoPlay = true)
-                } else {
-                    Image(
-                        painter = rememberAsyncImagePainter(resultFile),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+                Image(
+                    painter = rememberAsyncImagePainter(resultFile),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
                 IconButton(
                     onClick = { showPreview = false },
                     modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
                         .background(Color(0x88000000), RoundedCornerShape(50))
                 ) {
                     Icon(Icons.Default.Close, null, tint = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StyleImageRow(
+    label: String,
+    options: List<StyleOption>,
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    Column {
+        Text(label, color = NeonCyan, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(options) { opt ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(96.dp).clickable { onSelect(opt.id) }
+                ) {
+                    Box(
+                        modifier = Modifier.size(96.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xFF241436))
+                            .border(
+                                width = if (selected == opt.id) 2.dp else 1.dp,
+                                color = if (selected == opt.id) NeonMagenta else Color(0x33FFFFFF),
+                                shape = RoundedCornerShape(18.dp)
+                            )
+                    ) {
+                        AsyncImage(
+                            model = opt.imageUrl,
+                            contentDescription = opt.label,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (selected == opt.id) {
+                            Box(
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                                    .size(20.dp).clip(RoundedCornerShape(50))
+                                    .background(NeonMagenta),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        opt.label,
+                        color = if (selected == opt.id) NeonMagenta else Color(0xFFD0C4E0),
+                        fontSize = 11.sp,
+                        fontWeight = if (selected == opt.id) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1
+                    )
                 }
             }
         }

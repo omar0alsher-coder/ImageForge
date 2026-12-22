@@ -1,42 +1,20 @@
 package com.kingmohammed.imageforge.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +28,7 @@ fun SettingsScreen(nav: NavController) {
     val context = LocalContext.current
     val store = remember { TokenStore(context) }
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
 
     val existing by store.tokens.collectAsState(initial = emptyList())
     var fields by remember { mutableStateOf(List(5) { "" }) }
@@ -65,8 +44,7 @@ fun SettingsScreen(nav: NavController) {
         Brush.verticalGradient(listOf(Obsidian, DeepViolet))
     )) {
         Column(
-            modifier = Modifier.fillMaxSize().systemBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(20.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -76,27 +54,43 @@ fun SettingsScreen(nav: NavController) {
                 Text("الإعدادات", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
 
-            Text("توكنات الحساب (حتى 5)", color = NeonCyan, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text("الصق التوكن بصيغة vixie_token=eyJ... أو الـ JWT مباشرة",
+            Text("كوكيز / توكنات الحساب (حتى 5)", color = NeonCyan, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("الصق الكوكيز كاملة مثل vixie_token=eyJ... أو التوكن JWT مباشرة. زر لصق يقرأ من الحافظة.",
                 color = Color(0xFFB0A0C0), fontSize = 12.sp)
 
             fields.forEachIndexed { i, v ->
-                OutlinedTextField(
-                    value = v,
-                    onValueChange = { new ->
-                        fields = fields.toMutableList().also { it[i] = new }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("التوكن ${i + 1}") },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NeonMagenta,
-                        unfocusedBorderColor = NeonCyan.copy(alpha = 0.4f),
-                        focusedLabelColor = NeonMagenta,
-                        unfocusedLabelColor = Color(0xFFB0A0C0)
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    singleLine = true
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = v,
+                        onValueChange = { new ->
+                            fields = fields.toMutableList().also { it[i] = new }
+                        },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("كوكيز/توكن ${i + 1}") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = NeonMagenta,
+                            unfocusedBorderColor = NeonCyan.copy(alpha = 0.4f),
+                            focusedLabelColor = NeonMagenta,
+                            unfocusedLabelColor = Color(0xFFB0A0C0)
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        singleLine = true
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val txt = clipboard.getText()?.text?.trim()
+                            if (!txt.isNullOrEmpty()) {
+                                fields = fields.toMutableList().also { it[i] = txt }
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, NeonCyan),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+                    ) {
+                        Text("لصق", color = NeonCyan, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
 
             Button(
@@ -118,7 +112,7 @@ fun SettingsScreen(nav: NavController) {
             }
 
             if (saved) {
-                Text("✅ تم الحفظ", color = Color(0xFF69F0AE), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text("تم الحفظ", color = Color(0xFF69F0AE), fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
 
             Spacer(Modifier.height(40.dp))

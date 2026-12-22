@@ -4,44 +4,15 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,7 +51,9 @@ fun LibraryScreen(nav: NavController) {
 
     suspend fun loadCache() {
         files = withContext(Dispatchers.IO) {
-            repo.dir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+            repo.dir.listFiles()
+                ?.filter { it.extension.lowercase() in setOf("png", "jpg", "jpeg", "webp") }
+                ?.sortedByDescending { it.lastModified() } ?: emptyList()
         }
     }
 
@@ -94,7 +67,7 @@ fun LibraryScreen(nav: NavController) {
                 async {
                     try {
                         val media = client.downloadMedia(t, jid)
-                        if (media != null) repo.saveMedia(jid, media)
+                        if (media != null && !repo.isVideoBytes(media)) repo.saveMedia(jid, media)
                     } catch (_: Exception) {}
                 }
             }.awaitAll()
@@ -112,7 +85,7 @@ fun LibraryScreen(nav: NavController) {
     Box(modifier = Modifier.fillMaxSize().background(
         Brush.verticalGradient(listOf(Obsidian, DeepViolet))
     )) {
-        Column(modifier = Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { nav.popBackStack() }) {
                     Icon(Icons.Default.ArrowBack, null, tint = Color.White)
@@ -138,23 +111,16 @@ fun LibraryScreen(nav: NavController) {
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(files) { file ->
-                        val isVid = file.extension == "mp4"
                         Box(modifier = Modifier.aspectRatio(1f)
                             .clip(RoundedCornerShape(18.dp))
                             .border(1.dp, NeonMagenta.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
                             .clickable { selected = file }) {
-                            if (isVid) {
-                                VideoThumbnail(file = file, modifier = Modifier.fillMaxSize())
-                                Icon(Icons.Default.PlayCircle, null, tint = Color.White,
-                                    modifier = Modifier.size(48.dp).align(Alignment.Center))
-                            } else {
-                                Image(
-                                    painter = rememberAsyncImagePainter(file),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
+                            Image(
+                                painter = rememberAsyncImagePainter(file),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                     }
                 }
@@ -165,16 +131,12 @@ fun LibraryScreen(nav: NavController) {
     selected?.let { file ->
         Dialog(onDismissRequest = { selected = null }) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-                if (file.extension == "mp4") {
-                    VideoPlayer(file = file, modifier = Modifier.fillMaxSize(), autoPlay = true)
-                } else {
-                    Image(
-                        painter = rememberAsyncImagePainter(file),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+                Image(
+                    painter = rememberAsyncImagePainter(file),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
 
                 IconButton(
                     onClick = { selected = null },
