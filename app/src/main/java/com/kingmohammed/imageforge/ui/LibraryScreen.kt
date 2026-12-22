@@ -51,15 +51,13 @@ fun LibraryScreen(nav: NavController) {
 
     suspend fun loadCache() {
         files = withContext(Dispatchers.IO) {
-            repo.dir.listFiles()
-                ?.filter { it.extension.lowercase() in setOf("png", "jpg", "jpeg", "webp") }
-                ?.sortedByDescending { it.lastModified() } ?: emptyList()
+            repo.dir.listFiles()?.filter { it.extension.lowercase() in setOf("png", "jpg", "jpeg", "webp") }?.sortedByDescending { it.lastModified() } ?: emptyList()
         }
     }
 
     suspend fun syncFromApi() {
         val t = tokens.firstOrNull() ?: return
-        val jobIds = withContext(Dispatchers.IO) { client.getGalleryIds(t, 50) }
+        val jobIds = withContext(Dispatchers.IO) { client.getGalleryIds(t, 100) }
         if (jobIds.isEmpty()) return
         withContext(Dispatchers.IO) {
             val cached = repo.dir.listFiles()?.map { it.nameWithoutExtension }?.toSet() ?: emptySet()
@@ -82,45 +80,22 @@ fun LibraryScreen(nav: NavController) {
         loading = false
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(
-        Brush.verticalGradient(listOf(Obsidian, DeepViolet))
-    )) {
+    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Obsidian, DeepViolet)))) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { nav.popBackStack() }) {
-                    Icon(Icons.Default.ArrowBack, null, tint = Color.White)
-                }
+                IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.Default.ArrowBack, null, tint = Color.White) }
                 Text("المكتبة", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
-
             Spacer(Modifier.height(16.dp))
-
             if (loading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = NeonMagenta)
-                }
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = NeonMagenta) }
             } else if (files.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("ما كو صور مولدة بعد", color = Color(0xFFB0A0C0), fontSize = 16.sp)
-                }
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("ما كو صور مولدة بعد", color = Color(0xFFB0A0C0), fontSize = 16.sp) }
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
+                LazyVerticalGrid(columns = GridCells.Fixed(2), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
                     items(files) { file ->
-                        Box(modifier = Modifier.aspectRatio(1f)
-                            .clip(RoundedCornerShape(18.dp))
-                            .border(1.dp, NeonMagenta.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
-                            .clickable { selected = file }) {
-                            Image(
-                                painter = rememberAsyncImagePainter(file),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                        Box(modifier = Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).border(1.dp, NeonMagenta.copy(alpha = 0.4f), RoundedCornerShape(18.dp)).clickable { selected = file }) {
+                            Image(painter = rememberAsyncImagePainter(file), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         }
                     }
                 }
@@ -131,37 +106,10 @@ fun LibraryScreen(nav: NavController) {
     selected?.let { file ->
         Dialog(onDismissRequest = { selected = null }) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-                Image(
-                    painter = rememberAsyncImagePainter(file),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                IconButton(
-                    onClick = { selected = null },
-                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
-                        .background(Color(0x88000000), RoundedCornerShape(50))
-                ) {
-                    Icon(Icons.Default.Close, null, tint = Color.White)
-                }
-
-                Button(
-                    onClick = {
-                        scope.launch {
-                            withContext(Dispatchers.IO) { repo.saveToDownloads(file) }
-                        }
-                    },
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                        .padding(20.dp).fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NeonMagenta, contentColor = Color.White
-                    )
-                ) {
-                    Icon(Icons.Default.Download, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("تنزيل", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Image(painter = rememberAsyncImagePainter(file), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                IconButton(onClick = { selected = null }, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp).background(Color(0x88000000), RoundedCornerShape(50))) { Icon(Icons.Default.Close, null, tint = Color.White) }
+                Button(onClick = { scope.launch { withContext(Dispatchers.IO) { repo.saveToDownloads(file) } } }, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp).fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = NeonMagenta, contentColor = Color.White)) {
+                    Icon(Icons.Default.Download, null); Spacer(Modifier.width(8.dp)); Text("تنزيل", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
             }
         }

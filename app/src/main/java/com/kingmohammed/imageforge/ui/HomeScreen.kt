@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -44,7 +45,6 @@ import java.io.File
 
 data class StyleOption(val id: String, val label: String, val imageUrl: String)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(nav: NavController) {
     val context = LocalContext.current
@@ -56,9 +56,14 @@ fun HomeScreen(nav: NavController) {
     val tokens by store.tokens.collectAsState(initial = emptyList())
 
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var uploadedBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var uploadProgress by remember { mutableStateOf(0f) }
+    var uploading by remember { mutableStateOf(false) }
+
     var styleId by remember { mutableStateOf("nude") }
     var breastSize by remember { mutableStateOf("default") }
     var pubicHair by remember { mutableStateOf("no") }
+
     var generating by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
     var statusText by remember { mutableStateOf("") }
@@ -75,31 +80,47 @@ fun HomeScreen(nav: NavController) {
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { uri -> if (uri != null) selectedUri = uri }
+    ) { uri ->
+        if (uri != null) {
+            selectedUri = uri
+            uploading = true
+            uploadProgress = 0f
+            errorMsg = null
+            resultFile = null
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.readBytes()
+                }
+                for (p in 1..100) {
+                    uploadProgress = p / 100f
+                    delay(15)
+                }
+                uploadedBytes = bytes
+                uploading = false
+            }
+        }
+    }
 
+    // الصور الحقيقية من CDN Nudie.app / Vixie
     val styles = listOf(
-        StyleOption("office", "مكتب", "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=400&q=80"),
-        StyleOption("clubwear", "سهرة", "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80"),
-        StyleOption("cocktail", "كوكتيل", "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=400&q=80"),
-        StyleOption("evening", "مسائية", "https://images.unsplash.com/photo-1566174053879-31528523f8ae?w=400&q=80"),
-        StyleOption("swimsuit", "سباحة", "https://images.unsplash.com/photo-1519046904884-53103b34b206?w=400&q=80"),
-        StyleOption("bikini", "بكيني", "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&q=80"),
-        StyleOption("lingerie", "لانجري", "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400&q=80"),
-        StyleOption("wet-tshirt", "تيشيرت مبلول", "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&q=80"),
-        StyleOption("cheerleader", "تشجيع", "https://images.unsplash.com/photo-1546519638-68e109498ffc?w=400&q=80"),
-        StyleOption("nude", "عاري", "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=400&q=80")
+        StyleOption("nude", "Nude", "https://cdn.vixie.art/char-thumbnails/v395798/nude.jpg"),
+        StyleOption("casual_everyday", "Casual", "https://cdn.vixie.art/char-thumbnails/v500002/casual_everyday.jpg"),
+        StyleOption("summer", "Summer", "https://cdn.vixie.art/char-thumbnails/v500002/summer.jpg"),
+        StyleOption("tube_top", "Tube Top", "https://cdn.vixie.art/char-thumbnails/v500002/tube_top.jpg"),
+        StyleOption("sundress", "Sundress", "https://cdn.vixie.art/char-thumbnails/v500002/sundress.jpg"),
+        StyleOption("office", "Office", "https://cdn.vixie.art/char-thumbnails/v500002/office.jpg"),
+        StyleOption("clubwear", "Clubwear", "https://cdn.vixie.art/char-thumbnails/v500002/clubwear.jpg"),
+        StyleOption("cocktail", "Cocktail", "https://cdn.vixie.art/char-thumbnails/v500002/cocktail.jpg"),
+        StyleOption("lingerie", "Lingerie", "https://cdn.vixie.art/char-thumbnails/v500002/lingerie.jpg"),
+        StyleOption("bikini", "Bikini", "https://cdn.vixie.art/char-thumbnails/v500002/bikini.jpg"),
+        StyleOption("swimsuit", "Swimsuit", "https://cdn.vixie.art/char-thumbnails/v500002/swimsuit.jpg"),
+        StyleOption("cheerleader", "Cheerleader", "https://cdn.vixie.art/char-thumbnails/v500002/cheerleader.jpg"),
+        StyleOption("wet_tshirt", "Wet T-Shirt", "https://cdn.vixie.art/char-thumbnails/v500002/wet_tshirt.jpg")
     )
-    val breastSizes = listOf(
-        "default" to "Default", "small" to "Small",
-        "medium" to "Medium", "large" to "Large", "huge" to "Huge"
-    )
+    val breastSizes = listOf("default" to "Default", "small" to "Small", "medium" to "Medium", "large" to "Large", "huge" to "Huge")
     val hairs = listOf("no" to "No", "yes" to "Yes")
 
-    Box(
-        modifier = Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Obsidian, DeepViolet, Color(0xFF0A0518)))
-        )
-    ) {
+    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Obsidian, DeepViolet, Color(0xFF0A0518))))) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -107,11 +128,7 @@ fun HomeScreen(nav: NavController) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Box(
                     modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(GoldGlow.copy(alpha = 0.25f), NeonMagenta.copy(alpha = 0.25f))
-                            )
-                        )
+                        .background(Brush.horizontalGradient(listOf(GoldGlow.copy(alpha = 0.25f), NeonMagenta.copy(alpha = 0.25f))))
                         .border(1.dp, GoldGlow.copy(alpha = 0.6f), RoundedCornerShape(50))
                         .padding(horizontal = 18.dp, vertical = 8.dp)
                 ) {
@@ -123,17 +140,12 @@ fun HomeScreen(nav: NavController) {
                 }
             }
 
-            Text("ImageForge", color = Color.White, fontSize = 32.sp,
-                fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+            Text("ImageForge", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
 
             Box(
                 modifier = Modifier.fillMaxWidth().height(150.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(listOf(
-                            NeonMagenta.copy(alpha = 0.15f), NeonCyan.copy(alpha = 0.15f)
-                        ))
-                    )
+                    .background(Brush.linearGradient(listOf(NeonMagenta.copy(alpha = 0.15f), NeonCyan.copy(alpha = 0.15f))))
                     .border(1.5.dp, NeonMagenta.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
                     .clickable { picker.launch("image/*") },
                 contentAlignment = Alignment.Center
@@ -151,12 +163,16 @@ fun HomeScreen(nav: NavController) {
                         .clip(RoundedCornerShape(20.dp))
                         .border(1.dp, NeonCyan.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
                 ) {
-                    Image(
-                        painter = rememberAsyncImagePainter(selectedUri),
-                        contentDescription = "preview",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Image(painter = rememberAsyncImagePainter(selectedUri), contentDescription = "preview", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    if (uploading) {
+                        Box(modifier = Modifier.fillMaxSize().background(Color(0x88000000)), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CircularProgressIndicator(progress = { uploadProgress }, color = NeonMagenta, modifier = Modifier.size(72.dp), strokeWidth = 6.dp)
+                                Spacer(Modifier.height(8.dp))
+                                Text("جاري الرفع ${(uploadProgress * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
 
                 StyleImageRow("الستايل", styles, styleId) { styleId = it }
@@ -165,78 +181,41 @@ fun HomeScreen(nav: NavController) {
 
                 Button(
                     onClick = {
-                        if (tokens.isEmpty()) {
-                            errorMsg = "أضف كوكيز/توكن من الإعدادات"
-                            return@Button
-                        }
+                        if (tokens.isEmpty()) { errorMsg = "أضف كوكيز/توكن من الإعدادات"; return@Button }
+                        val bytes = uploadedBytes ?: run { errorMsg = "انتظر رفع الصورة"; return@Button }
                         generating = true
                         progress = 0f
                         errorMsg = null
                         resultFile = null
-
                         scope.launch {
                             val apiDeferred = async(Dispatchers.IO) {
-                                val bytes = context.contentResolver
-                                    .openInputStream(selectedUri!!)?.readBytes()
-                                    ?: throw RuntimeException("cannot read image")
-
                                 var usedToken: String? = null
                                 var jobId: String? = null
                                 var lastErr = "no tokens"
                                 for (tok in tokens) {
-                                    val (jid, err) = client.submitTransform(
-                                        tok, bytes, styleId, breastSize, pubicHair, "photo"
-                                    )
-                                    if (jid != null) {
-                                        usedToken = tok
-                                        jobId = jid
-                                        break
-                                    }
+                                    val (jid, err) = client.submitTransform(tok, bytes, styleId, breastSize, pubicHair, "photo")
+                                    if (jid != null) { usedToken = tok; jobId = jid; break }
                                     lastErr = err ?: "unknown"
                                 }
-                                if (jobId == null || usedToken == null) {
-                                    throw RuntimeException("submit: $lastErr")
-                                }
-
+                                if (jobId == null || usedToken == null) throw RuntimeException("submit: $lastErr")
                                 val (ok, err) = client.pollStatus(usedToken, jobId)
                                 if (!ok) throw RuntimeException("poll: $err")
-
                                 var media = client.downloadMedia(usedToken, jobId)
-                                if (media == null) {
-                                    Thread.sleep(2000)
-                                    media = client.downloadMedia(usedToken, jobId)
-                                }
+                                if (media == null) { Thread.sleep(2000); media = client.downloadMedia(usedToken, jobId) }
                                 if (media == null) throw RuntimeException("download failed")
-
                                 Triple(media, jobId, usedToken)
                             }
-
                             try {
-                                for (p in 1..50) {
-                                    progress = p / 100f
-                                    statusText = "جاري رفع الصورة ${p * 2}%"
-                                    delay(40)
-                                }
-                                statusText = "جاري العمل..."
-                                for (p in 51..90) {
-                                    progress = p / 100f
-                                    delay(40)
-                                }
+                                for (p in 1..50) { progress = p / 100f; statusText = "جاري التوليد..."; delay(40) }
+                                for (p in 51..90) { progress = p / 100f; delay(40) }
                                 statusText = "جاري الانتهاء..."
-                                for (p in 91..99) {
-                                    progress = p / 100f
-                                    delay(50)
-                                }
-
+                                for (p in 91..99) { progress = p / 100f; delay(50) }
                                 val (media, jobId, _) = apiDeferred.await()
                                 val f = repo.saveMedia(jobId, media)
                                 resultFile = f
                                 progress = 1f
                                 statusText = "تم!"
-
-                                gemCount = withContext(Dispatchers.IO) {
-                                    tokens.sumOf { client.getUserCredits(it) }
-                                }
+                                gemCount = withContext(Dispatchers.IO) { tokens.sumOf { client.getUserCredits(it) } }
                             } catch (e: Exception) {
                                 errorMsg = "فشل: ${e.message}"
                                 progress = 0f
@@ -247,81 +226,42 @@ fun HomeScreen(nav: NavController) {
                     },
                     modifier = Modifier.fillMaxWidth().height(58.dp),
                     shape = RoundedCornerShape(18.dp),
-                    enabled = !generating,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NeonMagenta, contentColor = Color.White
-                    )
+                    enabled = !generating && uploadedBytes != null,
+                    colors = ButtonDefaults.buttonColors(containerColor = NeonMagenta, contentColor = Color.White)
                 ) {
-                    Text(if (generating) "جاري التوليد..." else "توليد الصورة",
-                        fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    if (generating) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text("جاري التوليد", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    } else {
+                        Text("توليد الصورة", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    }
                 }
             }
 
-            if (generating || progress > 0f) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
-                        color = NeonMagenta,
-                        trackColor = Color(0xFF2A1A3E)
-                    )
+            if (generating) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    CircularProgressIndicator(progress = { progress }, color = NeonMagenta, modifier = Modifier.size(80.dp), strokeWidth = 7.dp)
                     Text(statusText, color = NeonCyan, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
 
-            if (errorMsg != null) {
-                Text(errorMsg!!, color = Color(0xFFFF5252), fontSize = 14.sp)
-            }
+            if (errorMsg != null) Text(errorMsg!!, color = Color(0xFFFF5252), fontSize = 14.sp)
 
             if (resultFile != null) {
                 Text("النتيجة", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(320.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .border(2.dp, NeonMagenta.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
-                        .clickable { showPreview = true }
-                ) {
-                    Image(
-                        painter = rememberAsyncImagePainter(resultFile),
-                        contentDescription = "result",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                Box(modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(24.dp)).border(2.dp, NeonMagenta.copy(alpha = 0.7f), RoundedCornerShape(24.dp)).clickable { showPreview = true }) {
+                    Image(painter = rememberAsyncImagePainter(resultFile), contentDescription = "result", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
-
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                withContext(Dispatchers.IO) {
-                                    repo.saveToDownloads(resultFile!!)
-                                }
-                            }
-                        },
-                        modifier = Modifier.weight(1f).height(52.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NeonCyan, contentColor = Obsidian
-                        )
-                    ) {
-                        Icon(Icons.Default.Download, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("تنزيل", fontWeight = FontWeight.Bold)
+                    Button(onClick = { scope.launch { withContext(Dispatchers.IO) { repo.saveToDownloads(resultFile!!) } } }, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = Obsidian)) {
+                        Icon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text("تنزيل", fontWeight = FontWeight.Bold)
                     }
-                    OutlinedButton(
-                        onClick = { showPreview = true },
-                        modifier = Modifier.weight(1f).height(52.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.5.dp, NeonMagenta)
-                    ) {
-                        Icon(Icons.Default.Visibility, null, tint = NeonMagenta)
-                        Spacer(Modifier.width(6.dp))
-                        Text("معاينة", color = NeonMagenta, fontWeight = FontWeight.Bold)
+                    OutlinedButton(onClick = { showPreview = true }, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.5.dp, NeonMagenta)) {
+                        Icon(Icons.Default.Visibility, null, tint = NeonMagenta); Spacer(Modifier.width(6.dp)); Text("معاينة", color = NeonMagenta, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-
             Spacer(Modifier.height(40.dp))
         }
     }
@@ -329,17 +269,8 @@ fun HomeScreen(nav: NavController) {
     if (showPreview && resultFile != null) {
         Dialog(onDismissRequest = { showPreview = false }) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-                Image(
-                    painter = rememberAsyncImagePainter(resultFile),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-                IconButton(
-                    onClick = { showPreview = false },
-                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
-                        .background(Color(0x88000000), RoundedCornerShape(50))
-                ) {
+                Image(painter = rememberAsyncImagePainter(resultFile), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                IconButton(onClick = { showPreview = false }, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp).background(Color(0x88000000), RoundedCornerShape(50))) {
                     Icon(Icons.Default.Close, null, tint = Color.White)
                 }
             }
@@ -348,59 +279,23 @@ fun HomeScreen(nav: NavController) {
 }
 
 @Composable
-fun StyleImageRow(
-    label: String,
-    options: List<StyleOption>,
-    selected: String,
-    onSelect: (String) -> Unit
-) {
+fun StyleImageRow(label: String, options: List<StyleOption>, selected: String, onSelect: (String) -> Unit) {
     Column {
         Text(label, color = NeonCyan, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             items(options) { opt ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(96.dp).clickable { onSelect(opt.id) }
-                ) {
-                    Box(
-                        modifier = Modifier.size(96.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xFF241436))
-                            .border(
-                                width = if (selected == opt.id) 2.dp else 1.dp,
-                                color = if (selected == opt.id) NeonMagenta else Color(0x33FFFFFF),
-                                shape = RoundedCornerShape(18.dp)
-                            )
-                    ) {
-                        AsyncImage(
-                            model = opt.imageUrl,
-                            contentDescription = opt.label,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp).clickable { onSelect(opt.id) }) {
+                    Box(modifier = Modifier.size(96.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF241436)).border(if (selected == opt.id) 2.dp else 1.dp, if (selected == opt.id) NeonMagenta else Color(0x33FFFFFF), RoundedCornerShape(18.dp))) {
+                        AsyncImage(model = opt.imageUrl, contentDescription = opt.label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         if (selected == opt.id) {
-                            Box(
-                                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
-                                    .size(20.dp).clip(RoundedCornerShape(50))
-                                    .background(NeonMagenta),
-                                contentAlignment = Alignment.Center
-                            ) {
+                            Box(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(20.dp).clip(CircleShape).background(NeonMagenta), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
                             }
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        opt.label,
-                        color = if (selected == opt.id) NeonMagenta else Color(0xFFD0C4E0),
-                        fontSize = 11.sp,
-                        fontWeight = if (selected == opt.id) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 1
-                    )
+                    Text(opt.label, color = if (selected == opt.id) NeonMagenta else Color(0xFFD0C4E0), fontSize = 11.sp, fontWeight = if (selected == opt.id) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
         }
@@ -409,32 +304,13 @@ fun StyleImageRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PickerRow(
-    label: String,
-    options: List<Pair<String, String>>,
-    selected: String,
-    onSelect: (String) -> Unit
-) {
+fun PickerRow(label: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     Column {
         Text(label, color = NeonCyan, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             options.forEach { (value, display) ->
-                FilterChip(
-                    selected = selected == value,
-                    onClick = { onSelect(value) },
-                    label = { Text(display, fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = NeonMagenta,
-                        selectedLabelColor = Color.White,
-                        containerColor = Color(0xFF241436),
-                        labelColor = Color(0xFFD0C4E0)
-                    )
-                )
+                FilterChip(selected = selected == value, onClick = { onSelect(value) }, label = { Text(display, fontSize = 12.sp) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = NeonMagenta, selectedLabelColor = Color.White, containerColor = Color(0xFF241436), labelColor = Color(0xFFD0C4E0)))
             }
         }
     }
